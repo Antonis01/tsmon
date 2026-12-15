@@ -1,5 +1,5 @@
 # Copyright (C) 2026 Antonis01
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 """Passwords must never come back out: not in a URL, a redirect, a page, a header,
 the log, a crash report, or a file on disk, whatever goes wrong.
 

@@ -1,4 +1,4 @@
-/* tsmon · Copyright (C) 2026 Antonis01 · SPDX-License-Identifier: AGPL-3.0-or-later */
+/* tsmon · Copyright (C) 2026 Antonis01 · SPDX-License-Identifier: AGPL-3.0-only */
 /* Colour themes for every tsmon page. The server sets data-theme on <html> from the
    signed-in user's choice; signed-out pages use classic. The appearance tab also puts
    data-theme on each preview, so a preview always shows its own colours.

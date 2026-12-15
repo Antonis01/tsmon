@@ -237,7 +237,7 @@ GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the t
 
 ## License
 
-tsmon is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It comes with **no warranty**. See the [LICENSE](LICENSE) file for the full terms.
+tsmon is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License](LICENSE) as published by the Free Software Foundation, version 3 of the License only (later versions of the AGPL don't apply). It comes with **no warranty**. See the [LICENSE](LICENSE) file for the full terms.
 
 Copyright (C) 2026 Antonis01
 

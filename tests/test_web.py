@@ -1,5 +1,5 @@
 # Copyright (C) 2026 Antonis01
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 """The web server: setup, sign-in, account pages, the API, and security headers."""
 import io
 import json
@@ -415,9 +415,10 @@ class LicenseNoticeTest(ServerTest):
             notice = notice[:notice.index("</p>")]
             self.assertIn(self.REPO + ' target="_blank" rel="noopener noreferrer">tsmon</a>', notice, path)
             self.assertIn("Copyright © 2026 Antonis01", notice, path)
-            self.assertIn("GNU AGPL v3 or later", notice, path)
+            self.assertIn("GNU AGPL v3</a>", notice, path)
+            self.assertNotIn("later", notice, path)             # v3 only, no later versions
             self.assertIn("no warranty", notice, path)
-            self.assertIn("SPDX-License-Identifier: AGPL-3.0-or-later", body, path)
+            self.assertIn("SPDX-License-Identifier: AGPL-3.0-only", body, path)
 
     def test_source_url_can_point_at_a_modified_copy_but_never_at_a_script(self):
         with mock.patch.object(app, "SOURCE_URL", "https://git.example/me/tsmon?a=1&b=2"):
@@ -439,8 +440,10 @@ class LicenseNoticeTest(ServerTest):
         root = Path(app.__file__).parent
         for name in ["app.py", "auth.py", "auth.css", "static/themes.css", "Dockerfile", "compose.yaml",
                      "index.html", "login.html", "setup.html", "account.html", "appearance.html"]:
-            self.assertIn("SPDX-License-Identifier: AGPL-3.0-or-later", (root / name).read_text(), name)
+            self.assertIn("SPDX-License-Identifier: AGPL-3.0-only", (root / name).read_text(), name)
         self.assertIn("GNU AFFERO GENERAL PUBLIC LICENSE", (root / "LICENSE").read_text())
+        for name in ["app.py", "auth.py", "README.md"]:              # the notices don't allow later versions
+            self.assertNotIn("any later version", (root / name).read_text(), name)
 
 
 class ApiTest(ServerTest):

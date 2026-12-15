@@ -2,6 +2,10 @@
 
 tsmon uses [semantic versioning](https://semver.org). The running version is shown at the bottom of every page.
 
+## 0.2.3 (2026-12-15)
+
+- Licence changed from AGPL v3 or later to AGPL v3 only (AGPL-3.0-only). Versions up to 0.2.2 stay available under the terms they were released with.
+
 ## 0.2.2 (2026-12-11)
 
 - Fixed: on narrower windows the table cut off its own content (states, IPs, times, Full VPN). Columns now keep their full width, and the table scrolls sideways when it doesn't fit, as in 0.1.0.
