@@ -72,6 +72,35 @@ __THEME_META_HTML__
   }
   .notice[hidden] { display: none; }
 
+  /* filters */
+  .filters { flex: none; margin-bottom: 12px; }
+  .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+  .filter-bar input {
+    flex: 1 1 220px; max-width: 360px; padding: 6px 10px; font: inherit; font-size: 0.875rem;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  }
+  .f-button {
+    font: inherit; font-size: 0.875rem; color: var(--ink); cursor: pointer;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px;
+  }
+  .f-button[aria-expanded="true"], .f-button.on { border-color: var(--live); color: var(--live); }
+  .f-button[hidden] { display: none; }
+  .f-count { color: var(--muted); font-size: 0.875rem; }
+  .filter-panel {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 14px;
+    margin-top: 10px; padding: 12px 14px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  }
+  .filter-panel[hidden] { display: none; }
+  .filter-panel label { display: grid; gap: 3px; color: var(--muted); font-size: 0.8125rem; font-weight: 500; }
+  .filter-panel select {
+    width: 100%; padding: 5px 8px; font: inherit; font-size: 0.875rem; color: var(--ink);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+  }
+  .filter-bar input:focus-visible, .f-button:focus-visible, .filter-panel select:focus-visible {
+    outline: 2px solid var(--live); outline-offset: 2px;
+  }
+
   .table-wrap {
     background: var(--surface);
     border: 1px solid var(--line);
@@ -175,6 +204,8 @@ __THEME_META_HTML__
     .updated { grid-area: updated; margin-left: 0; }
 
     .table-wrap { background: none; border: 0; border-radius: 0; margin-bottom: 10px; }
+    .filter-panel { grid-template-columns: 1fr 1fr; max-height: 45vh; overflow: auto; }
+    .filter-bar input { max-width: none; }
     /* phones: the note sits at the end of the list, only the licence line stays at the bottom */
     footer { display: none; }
     .list-note { display: block; margin: 12px 2px 4px; color: var(--muted); font-size: 0.8125rem; }
@@ -255,6 +286,85 @@ __THEME_META_HTML__
   </header>
 
   <p class="notice" id="notice" hidden></p>
+
+  <!-- filters: they only hide devices on this page, using data it already has -->
+  <div class="filters">
+    <div class="filter-bar">
+      <input type="search" id="f-search" placeholder="Search people, devices or IPs" aria-label="Search people, devices or IPs"
+             autocomplete="off" autocapitalize="none" spellcheck="false">
+      <button type="button" class="f-button" id="f-toggle" aria-expanded="false" aria-controls="f-panel">Filters</button>
+      <span class="f-count" id="f-count" aria-live="polite"></span>
+      <button type="button" class="f-button" id="f-clear" hidden>Clear filters</button>
+    </div>
+    <div class="filter-panel" id="f-panel" hidden>
+      <label>State
+        <select id="f-state">
+          <option value="">Any</option>
+          <option value="active">Active</option>
+          <option value="idle">Idle</option>
+        </select></label>
+      <label>People
+        <select id="f-people">
+          <option value="">Anyone</option>
+          <option value="online">With an active device</option>
+          <option value="offline">With no active device</option>
+        </select></label>
+      <label>Traffic now
+        <select id="f-moving">
+          <option value="">Any</option>
+          <option value="moving">Moving (1 KB/s or more)</option>
+        </select></label>
+      <label>Last handshake
+        <select id="f-hs">
+          <option value="">Any</option>
+          <option value="in:300">Within 5 minutes</option>
+          <option value="in:3600">Within 1 hour</option>
+          <option value="in:86400">Within 24 hours</option>
+          <option value="over:86400">Older than 1 day</option>
+          <option value="over:604800">Older than 7 days</option>
+          <option value="over:2592000">Older than 30 days</option>
+          <option value="none">None since counting started</option>
+        </select></label>
+      <label>Total traffic
+        <select id="f-total">
+          <option value="">Any</option>
+          <option value="zero">None since counting started</option>
+          <option value="under:1">Under 1 GB</option>
+          <option value="over:1">Over 1 GB</option>
+          <option value="over:10">Over 10 GB</option>
+          <option value="over:100">Over 100 GB</option>
+        </select></label>
+      <label>Total counts
+        <select id="f-dir">
+          <option value="both">Both directions</option>
+          <option value="rx">Received</option>
+          <option value="tx">Transmitted</option>
+        </select></label>
+      <label>Heaviest
+        <select id="f-top">
+          <option value="">All devices</option>
+          <option value="5">Top 5 by total traffic</option>
+          <option value="10">Top 10 by total traffic</option>
+        </select></label>
+      <label>Path
+        <select id="f-path">
+          <option value="">Any</option>
+          <option value="direct">Direct</option>
+          <option value="relay">Relay (any)</option>
+        </select></label>
+      <label>Mode
+        <select id="f-mode">
+          <option value="">Any</option>
+          <option value="full">Full VPN</option>
+          <option value="split">Split</option>
+          <option value="none">No live traffic</option>
+        </select></label>
+      <label>Port
+        <select id="f-port">
+          <option value="">Any</option>
+        </select></label>
+    </div>
+  </div>
 
   <div class="table-wrap">
     <table>
@@ -364,7 +474,93 @@ __THEME_META_HTML__
     );
   }
 
+  // ---- filters: they only hide devices, using the same data the table shows ----
+  const F = id => document.getElementById(id);
+  const fSearch = F("f-search"), fPanel = F("f-panel"), fToggle = F("f-toggle");
+  const fCount = F("f-count"), fClear = F("f-clear");
+  const selects = ["f-state", "f-people", "f-moving", "f-hs", "f-total", "f-dir", "f-top", "f-path", "f-mode", "f-port"].map(F);
+  const GB = 1073741824;
+  let lastStatus = null;
+  let filterCollapsed = new Set();   // people folded by hand while a filter shows their devices
+
+  function filters() {
+    const v = Object.fromEntries(selects.map(x => [x.id.slice(2), x.value]));
+    v.search = fSearch.value.trim().toLowerCase();
+    return v;
+  }
+  // how many filters are set ("counts as" only changes what the traffic filters measure)
+  function activeCount(f) {
+    return [f.search, f.state, f.people, f.moving, f.hs, f.total, f.top, f.path, f.mode, f.port].filter(Boolean).length;
+  }
+  function total(p, dir) {
+    return dir === "rx" ? p.rx_total : dir === "tx" ? p.tx_total : p.rx_total + p.tx_total;
+  }
+
+  function deviceMatches(p, f, now) {
+    if (f.search && ![p.user, p.host, p.ip || ""].some(t => t.toLowerCase().includes(f.search))) return false;
+    if (f.state === "active" && !p.active) return false;
+    if (f.state === "idle" && p.active) return false;
+    if (f.moving && !((p.rx_now || 0) >= 1024 || (p.tx_now || 0) >= 1024)) return false;
+    if (f.hs) {
+      if (f.hs === "none") { if (p.last_handshake) return false; }
+      else {
+        if (!p.last_handshake) return false;
+        const [kind, secs] = f.hs.split(":");
+        const age = (now - Date.parse(p.last_handshake)) / 1000;
+        if (kind === "in" ? age > +secs : age <= +secs) return false;
+      }
+    }
+    if (f.total) {
+      const t = total(p, f.dir);
+      if (f.total === "zero") { if (t > 0) return false; }
+      else {
+        const [kind, gb] = f.total.split(":");
+        if (kind === "over" ? t <= gb * GB : t >= gb * GB) return false;
+      }
+    }
+    if (f.path === "direct" && p.path.kind !== "direct") return false;
+    if (f.path === "relay" && p.path.kind !== "relay") return false;
+    if (f.path.startsWith("relay:") && !(p.path.kind === "relay" && p.path.where === f.path.slice(6))) return false;
+    if (f.mode === "none" ? p.mode : f.mode && p.mode !== f.mode) return false;
+    if (f.port && !p.ports.includes(f.port)) return false;
+    return true;
+  }
+
+  // relay regions and ports come from the data: rebuild those options only when they change,
+  // so an open dropdown isn't reset by the every-second refresh
+  function syncOptions(select, values, label) {
+    if (select.value) values.add(select.value);
+    const list = [...values].sort();
+    const key = list.join("|");
+    if (select.dataset.key === key) return;
+    select.dataset.key = key;
+    const keep = select.value;
+    for (const o of [...select.options]) if (o.dataset.dyn) o.remove();
+    for (const v of list) {
+      const o = el("option", { value: v, "data-dyn": "1" }, label(v));
+      select.append(o);
+    }
+    select.value = keep;
+  }
+
+  function refilter() {
+    filterCollapsed = new Set();
+    if (lastStatus) render(lastStatus);
+  }
+  fSearch.addEventListener("input", refilter);
+  for (const x of selects) x.addEventListener("change", refilter);
+  fToggle.addEventListener("click", () => {
+    fPanel.hidden = !fPanel.hidden;
+    fToggle.setAttribute("aria-expanded", String(!fPanel.hidden));
+  });
+  fClear.addEventListener("click", () => {
+    fSearch.value = "";
+    for (const x of selects) x.selectedIndex = 0;
+    refilter();
+  });
+
   function render(s) {
+    lastStatus = s;
     const peers = s.peers || [];
 
     noticeEl.hidden = !(s.error || s.flows_error);
@@ -398,13 +594,46 @@ __THEME_META_HTML__
       if (!groups.has(p.uid)) groups.set(p.uid, []);
       groups.get(p.uid).push(p);
     }
-    for (const [uid, devices] of groups) {
-      const user = devices[0].user;
-      const since = devices.map(d => d.since).filter(Boolean).sort()[0];
+
+    // filters
+    const f = filters();
+    const now = Date.parse(s.updated) || Date.now();     // the server's clock, not this device's
+    syncOptions(selects[7], new Set(peers.filter(p => p.path.kind === "relay" && p.path.where)
+      .map(p => "relay:" + p.path.where)), v => "Relay " + v.slice(6));
+    syncOptions(selects[9], new Set(peers.flatMap(p => p.ports)), v => v);
+    const nActive = activeCount(f);
+    let shown = peers.filter(p => deviceMatches(p, f, now));
+    if (f.people) {
+      const online = new Set(peers.filter(p => p.active).map(p => p.uid));
+      shown = shown.filter(p => (f.people === "online") === online.has(p.uid));
+    }
+    if (f.top) {
+      const top = new Set([...shown].sort((a, b) => total(b, f.dir) - total(a, f.dir)).slice(0, +f.top));
+      shown = shown.filter(p => top.has(p));
+    }
+    const shownSet = new Set(shown);
+    const filtering = nActive > 0;
+    const text = filtering ? `Showing ${shown.length} of ${peers.length} devices` : "";
+    if (fCount.textContent !== text) fCount.textContent = text;
+    fClear.hidden = !filtering;
+    fToggle.textContent = nActive ? `Filters (${nActive})` : "Filters";
+    fToggle.classList.toggle("on", nActive > 0);
+    if (!shown.length) {
+      table.append(el("tbody", {}, el("tr", {}, el("td", { colspan: "11", class: "empty" },
+        "No devices match these filters."))));
+      return;
+    }
+
+    for (const [uid, all] of groups) {
+      const devices = all.filter(p => shownSet.has(p));
+      if (!devices.length) continue;
+      const user = all[0].user;
+      const since = all.map(d => d.since).filter(Boolean).sort()[0];
       const btn = el("button", { type: "button", class: "reset" }, "Reset stats");
       btn.addEventListener("click", () => resetUser(uid, user, btn));
-      const online = devices.some(d => d.active);
-      const open = expanded.has(uid);
+      const online = all.some(d => d.active);
+      // while filtering, matching people open by default so their devices show
+      const open = filtering ? !filterCollapsed.has(uid) : expanded.has(uid);
       const chevron = svg("svg", { viewBox: "0 0 16 16", class: "chevron", "aria-hidden": "true" },
         svg("path", { d: "M6 3.5 10.5 8 6 12.5", fill: "none", stroke: "currentColor", "stroke-width": "2",
                       "stroke-linecap": "round", "stroke-linejoin": "round" }));
@@ -415,12 +644,14 @@ __THEME_META_HTML__
               el("span", { class: "person-dot" + (online ? " on" : ""), title: online ? "Online" : "No active devices" }),
               el("span", {},
                 el("span", { class: "person-name" }, user),
-                el("span", { class: "person-count" }, devices.length === 1 ? "1 device" : `${devices.length} devices`))),
+                el("span", { class: "person-count" }, filtering
+                  ? `${devices.length} of ${all.length} ${all.length === 1 ? "device" : "devices"}`
+                  : all.length === 1 ? "1 device" : `${all.length} devices`))),
             since ? el("span", { class: "person-since" }, "counting since " + fmtTime(since)) : null,
             btn)));
       const tb = el("tbody", { class: open ? "open" : "" }, head);
       // the whole bar toggles, except the reset button
-      head.addEventListener("click", e => { if (!e.target.closest(".reset")) toggle(uid, tb); });
+      head.addEventListener("click", e => { if (!e.target.closest(".reset")) toggle(uid, tb, filtering); });
       for (const p of devices) tb.append(deviceRow(p));
       table.append(tb);
     }
@@ -431,10 +662,14 @@ __THEME_META_HTML__
 
   // which people are expanded: kept across redraws and reloads, collapsed by default
   const expanded = new Set(JSON.parse(localStorage.getItem("tsmon-expanded") || "[]"));
-  function toggle(uid, tb) {
-    const open = !expanded.has(uid);
-    if (open) expanded.add(uid); else expanded.delete(uid);
-    localStorage.setItem("tsmon-expanded", JSON.stringify([...expanded]));
+  function toggle(uid, tb, filtering) {
+    const open = !tb.classList.contains("open");
+    if (filtering) {                       // folding a filtered result isn't remembered
+      if (open) filterCollapsed.delete(uid); else filterCollapsed.add(uid);
+    } else {
+      if (open) expanded.add(uid); else expanded.delete(uid);
+      localStorage.setItem("tsmon-expanded", JSON.stringify([...expanded]));
+    }
     tb.classList.toggle("open", open);
     tb.querySelector(".person-toggle").setAttribute("aria-expanded", String(open));
     // with animations off the rows switch at once, so there's nothing to wait for

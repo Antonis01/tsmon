@@ -4,7 +4,7 @@ A small web dashboard for a homelab that runs [Tailscale](https://tailscale.com)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-classic-dark.png">
-  <img alt="The tsmon dashboard: devices grouped by person, with state, last handshake, bandwidth, path, mode and ports. Names and addresses are made up." src="docs/dashboard-classic-light.png">
+  <img alt="The tsmon dashboard: a search box and filters above devices grouped by person, with state, last handshake, bandwidth, path, mode and ports. Names and addresses are made up." src="docs/dashboard-classic-light.png">
 </picture>
 
 <sub>Classic theme, with made-up people and devices.</sub>
@@ -16,7 +16,7 @@ For every device on the tailnet it shows:
 - **Path**: a direct connection or a Tailscale relay.
 - **Mode and ports**: whether the device is using your exit node ("Full VPN") or only reaching homelab services ("Split"), and which ports it's using.
 
-Devices are grouped by person. The page updates every second while it's open.
+Devices are grouped by person. The page updates every second while it's open. **Filters** narrow the list by name, device or IP, state, last handshake, traffic, path or relay region, mode and port.
 
 It is a single Python program using only the standard library: no dependencies, about 15 MB of memory and a few percent of one CPU core.
 

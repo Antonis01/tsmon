@@ -2,6 +2,10 @@
 
 tsmon uses [semantic versioning](https://semver.org). The running version is shown at the bottom of every page.
 
+## 0.3.0 (2026-12-16)
+
+- Filters on the dashboard: search by person, device or IP, and filter by state, people with or without an active device, traffic moving now, last handshake, total traffic (over or under a size, or none), the heaviest devices, path or relay region, mode and port. They only hide devices on the page; "Showing X of Y devices" and **Clear filters** show what's hidden.
+
 ## 0.2.3 (2026-12-15)
 
 - Licence changed from AGPL v3 or later to AGPL v3 only (AGPL-3.0-only). Versions up to 0.2.2 stay available under the terms they were released with.
