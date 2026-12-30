@@ -124,7 +124,7 @@ Your settings and data are kept. See the [changelog](CHANGELOG.md) for what's ne
 > [!IMPORTANT]
 > tsmon uses plain HTTP, so passwords cross your LAN unencrypted. For HTTPS, put it behind a reverse proxy with a certificate and set `COOKIE_SECURE=true` in `compose.yaml`.
 
-The full list is in [docs/SECURITY.md](docs/SECURITY.md).
+The full list is in [docs/SECURITY-NOTES.md](docs/SECURITY-NOTES.md).
 
 ## Troubleshooting
 
