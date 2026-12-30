@@ -2,6 +2,13 @@
 
 tsmon uses [semantic versioning](https://semver.org). The running version is shown at the bottom of every page.
 
+## 0.4.0 (2026-12-30)
+
+- Security: accounts now have a role. Before, anyone who could sign in could reset stats and add or remove users. Now only admins can; viewers see the dashboard and change their own settings.
+- Admins choose a role when adding a user, and can change it later in **Settings → Account**.
+- When you upgrade, the oldest account becomes the admin and every other account becomes a viewer. If that's the wrong one, stop tsmon, set `"role":"admin"` on the right account in `data/users.json`, and start it again.
+- The sign-in page now uses the theme last used in that browser, instead of always Classic. A cookie that holds only the theme's name remembers it.
+
 ## 0.3.0 (2026-12-16)
 
 - Filters on the dashboard: search by person, device or IP, and filter by state, people with or without an active device, traffic moving now, last handshake, total traffic (over or under a size, or none), the heaviest devices, path or relay region, mode and port. They only hide devices on the page; "Showing X of Y devices" and **Clear filters** show what's hidden.

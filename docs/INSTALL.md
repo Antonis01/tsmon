@@ -125,8 +125,9 @@ There are no accounts at first. Create the first one in either of these ways.
 
 - Sign in at `http://<BIND>:<PORT>/` with your username and password.
 - The profile icon (top right) opens **Settings** and **Sign out**.
-- **Settings → Account** is where you change your password, add or remove users, and sign out everywhere. Every user has the same access.
-- **Settings → Appearance** picks a theme: Classic (light or dark, following your device), OLED black, White, Gruvbox light, Gruvbox dark or Catppuccin Macchiato. It can also **disable animations** on every page. Both are saved to your account, so they follow you to every device.
+- **Settings → Account** is where you change your password, and sign out everywhere. Admins can also add or remove users there and change their roles.
+- There are two roles. **Viewers** see the dashboard and change only their own settings. **Admins** can also reset stats and manage users. The first account is an admin, and new users are viewers unless you tick **Make them an admin**.
+- **Settings → Appearance** picks a theme: Classic (light or dark, following your device), OLED black, White, Gruvbox light, Gruvbox dark or Catppuccin Macchiato. It can also **disable animations** on every page. Both are saved to your account, so they follow you to every device. The sign-in page uses the theme last used in that browser.
 - Forgotten all passwords? Stop tsmon, delete `data/users.json` and `data/sessions.json`, start it again, and use a new setup code. Saved stats are kept.
 
 ## 5. Add it to your phone's home screen (optional)

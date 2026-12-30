@@ -37,12 +37,13 @@ MAX_PASSWORD = 1024               # scrypt on huge inputs is a cheap way to burn
 ADDR_MAX_FAILS = 5                # wrong sign-ins from one address before it is locked out
 USER_MAX_FAILS = 10               # wrong sign-ins for one account (from anywhere) before it is locked
 LOCKOUT_SECONDS = 15 * 60
+ROLES = ("admin", "viewer")       # admins manage users and reset stats; viewers only look
 
 # scrypt cost: ~16 MiB and ~50 ms per hash
 N, R, P = 2 ** 14, 8, 1
 
 lock = threading.RLock()
-users = {}                        # username -> {"hash": "...", "created": epoch, "theme": "...", "animations": bool}
+users = {}                        # username -> {"hash": "...", "role": "admin"|"viewer", "created": epoch, "theme": "...", "animations": bool}
 sessions = {}                     # sha256(token) -> {"user", "expires", "csrf", "created"}
 fails = {}                        # ("addr"|"user", value) -> (count, first failure time)
 
@@ -114,6 +115,23 @@ def load():
         users = _read(USERS_FILE).get("users", {})
         sessions = _read(SESSIONS_FILE).get("sessions", {})
         _prune()
+        _add_missing_roles()
+
+
+def _add_missing_roles():
+    """Give accounts saved before roles existed a role. If there is no admin yet, the oldest
+    account becomes one: it was made with the setup code. The others become viewers."""
+    missing = [n for n, u in users.items() if u.get("role") not in ROLES]
+    if not missing:
+        return
+    if not _admins():
+        users[min(missing, key=lambda n: users[n].get("created", 0))]["role"] = "admin"
+    for n in missing:
+        if users[n].get("role") not in ROLES:
+            users[n]["role"] = "viewer"
+    _save_users()
+    print(f"added roles to {len(missing)} existing accounts: the oldest is an admin, any others are "
+          "viewers. An admin can change this in Settings.", flush=True)
 
 
 def _save_users():
@@ -144,11 +162,36 @@ def list_users():
         return sorted(users)
 
 
-def create_user(name, pw):
+def _admins():
+    return [n for n, u in users.items() if u.get("role") == "admin"]
+
+
+def is_admin(name):
+    """Looked up on every request, so a role change applies to open sessions at once."""
+    with lock:
+        return users.get(name, {}).get("role") == "admin"
+
+
+def set_role(name, role):
+    with lock:
+        if role not in ROLES:
+            return "Choose a role: admin or viewer."
+        if name not in users:
+            return "No such user."
+        if role != "admin" and _admins() == [name]:
+            return "There must be at least one admin."
+        users[name]["role"] = role
+        _save_users()
+    return None
+
+
+def create_user(name, pw, role="viewer"):
+    if role not in ROLES:
+        return "Choose a role: admin or viewer."
     with lock:
         if name in users:
             return "That username is already taken."
-        users[name] = {"hash": hash_password(pw), "created": int(time.time())}
+        users[name] = {"hash": hash_password(pw), "role": role, "created": int(time.time())}
         _save_users()
     return None
 
@@ -159,6 +202,8 @@ def delete_user(name):
             return "No such user."
         if len(users) == 1:
             return "You can't remove the last account."
+        if _admins() == [name]:                   # e.g. two admins removing each other at once
+            return "There must be at least one admin."
         del users[name]
         _save_users()
         _prune()

@@ -23,7 +23,7 @@ sign-in and first-run setup pages requires a signed-in session (see auth.py).
 Privacy: login emails and peers' public IP addresses are not sent to the browser,
 stored or logged unless SHOW_EMAILS / SHOW_PUBLIC_IPS are turned on.
 """
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 import hmac
 import html
@@ -122,6 +122,9 @@ THEMES = {
 }
 # the __Host- prefix makes browsers refuse the cookie unless it is Secure, host-only and Path=/
 COOKIE = "__Host-tsmon" if COOKIE_SECURE else "tsmon_session"
+# holds only a theme name, and outlives sign-out: it lets the sign-in page, which can't know
+# who is about to sign in, look like the theme last used in this browser
+THEME_COOKIE = "tsmon_theme"
 
 TAILNET_V4 = ipaddress.ip_network("100.64.0.0/10")
 TAILNET_V6 = ipaddress.ip_network("fd7a:115c:a1e0::/48")
@@ -518,7 +521,7 @@ def bootstrap():
     if BOOT_PASSWORD:
         problem = auth.password_problem(BOOT_PASSWORD) or auth.username_problem(BOOT_USERNAME)
         if not problem:
-            auth.create_user(BOOT_USERNAME, BOOT_PASSWORD)
+            auth.create_user(BOOT_USERNAME, BOOT_PASSWORD, "admin")
             print("created the first account from TSMON_PASSWORD. It is now stored hashed "
                   "in the data folder: remove TSMON_PASSWORD from your .env.", flush=True)
             return
@@ -684,6 +687,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def _html(self, code, name, headers=(), **values):
         nonce = secrets.token_urlsafe(16)
+        theme = values.get("theme")
+        # only signed-in pages get past this: the sign-in page's theme is the cookie's own value
+        if theme in THEMES and theme != self._read_cookie(THEME_COOKIE):
+            # Lax, not Strict: also sent when a link on another site opens the sign-in page
+            attrs = f"{THEME_COOKIE}={theme}; Path=/; HttpOnly; SameSite=Lax; Max-Age={365 * 86400}"
+            headers = [*headers, ("Set-Cookie", attrs + ("; Secure" if COOKIE_SECURE else ""))]
         self._send(code, page(name, nonce, **values), "text/html; charset=utf-8", headers, nonce)
 
     def _json(self, code, obj):
@@ -692,12 +701,15 @@ class Handler(BaseHTTPRequestHandler):
     def _redirect(self, where, headers=()):
         self._send(303, b"", "text/plain", [("Location", where), *headers])
 
-    def _token(self):
+    def _read_cookie(self, name):
         try:
             c = SimpleCookie(self.headers.get("Cookie", ""))
         except Exception:
             return None
-        return c[COOKIE].value if COOKIE in c else None
+        return c[name].value if name in c else None
+
+    def _token(self):
+        return self._read_cookie(COOKIE)
 
     def _session(self):
         return auth.get_session(self._token())
@@ -760,18 +772,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def _account(self, sess, message_html_=""):
         me = sess["user"]
+        admin = auth.is_admin(me)
         rows = []
-        for u in auth.list_users():
+        for u in auth.list_users() if admin else ():   # viewers don't see who else has an account
+            role = "admin" if auth.is_admin(u) else "viewer"
             if u == me:
                 action = '<span class="dim">you</span>'
             else:
-                action = (f'<form method="post" action="/account/users/delete" class="inline" '
+                other = "viewer" if role == "admin" else "admin"
+                action = (f'<div class="actions"><form method="post" action="/account/users/role" class="inline">'
+                          f'<input type="hidden" name="csrf" value="{html.escape(sess["csrf"])}">'
+                          f'<input type="hidden" name="username" value="{html.escape(u)}">'
+                          f'<input type="hidden" name="role" value="{other}">'
+                          f'<button type="submit" class="secondary small">Make {other}</button></form>'
+                          f'<form method="post" action="/account/users/delete" class="inline" '
                           f'data-confirm="Remove {html.escape(u)}? They will be signed out.">'
                           f'<input type="hidden" name="csrf" value="{html.escape(sess["csrf"])}">'
                           f'<input type="hidden" name="username" value="{html.escape(u)}">'
-                          f'<button type="submit" class="danger small">Remove</button></form>')
-            rows.append(f"<li><span>{html.escape(u)}</span>{action}</li>")
+                          f'<button type="submit" class="danger small">Remove</button></form></div>')
+            rows.append(f'<li><span>{html.escape(u)}</span><span class="dim">{role}</span>{action}</li>')
         self._html(200, "account", csrf=sess["csrf"], user=me, users_html="".join(rows),
+                   users_hidden_html="" if admin else " hidden",
                    message_html=message_html_, min=str(auth.MIN_PASSWORD), **self._look(sess))
 
     def _appearance(self, sess, message_html_=""):
@@ -831,10 +852,12 @@ class Handler(BaseHTTPRequestHandler):
             if sess:
                 self._redirect("/")
             else:
-                self._html(200, "login", message_html=take_flash("login", query))
+                self._html(200, "login", message_html=take_flash("login", query),
+                           theme=self._read_cookie(THEME_COOKIE))      # page() ignores unknown names
         elif path in ("/", "/index.html"):
             if sess:
-                self._html(200, "index", csrf=sess["csrf"], user=sess["user"], **self._look(sess))
+                self._html(200, "index", csrf=sess["csrf"], user=sess["user"],
+                           role="admin" if auth.is_admin(sess["user"]) else "viewer", **self._look(sess))
             else:
                 self._redirect("/login")
         elif path == "/account":
@@ -884,12 +907,14 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/login":
             self._login(form)
         elif path in ("/logout", "/account/password", "/account/logout-all", "/account/theme", "/account/motion",
-                      "/account/users/add", "/account/users/delete"):
+                      "/account/users/add", "/account/users/delete", "/account/users/role"):
             sess = self._session()
             if not sess:
                 self._redirect("/login")
             elif not auth.csrf_ok(sess, form.get("csrf")):
                 self._send(403, b"Form expired, go back and reload the page", "text/plain")
+            elif path.startswith("/account/users/") and not auth.is_admin(sess["user"]):
+                self._done("account", "Only admins can manage users.")
             else:
                 getattr(self, "_" + path.strip("/").replace("/", "_").replace("-", "_"))(sess, form)
         else:
@@ -914,7 +939,7 @@ class Handler(BaseHTTPRequestHandler):
         if problem:
             self._done("setup", problem)
             return
-        auth.create_user(name, pw)
+        auth.create_user(name, pw, "admin")
         setup_code = None
         print("created the first account through /setup", flush=True)
         self._redirect("/", [self._cookie(auth.new_session(name), int(auth.SESSION_HOURS * 3600))])
@@ -974,7 +999,7 @@ class Handler(BaseHTTPRequestHandler):
     def _account_users_add(self, sess, form):
         name, pw = form.get("username", "").strip(), form.get("password", "")
         problem = (auth.username_problem(name) or auth.password_problem(pw, form.get("confirm", ""))
-                   or auth.create_user(name, pw))
+                   or auth.create_user(name, pw, form.get("role", "viewer")))
         if problem:
             self._done("account", problem)
         else:
@@ -988,6 +1013,15 @@ class Handler(BaseHTTPRequestHandler):
         problem = auth.delete_user(name)
         self._done("account", problem or f"Removed {name}.", ok=not problem)
 
+    def _account_users_role(self, sess, form):
+        name, role = form.get("username", ""), form.get("role", "")
+        if name == sess["user"]:
+            self._done("account", "You can't change your own role.")
+            return
+        problem = auth.set_role(name, role)
+        self._done("account", problem or f"{name} is now {'an admin' if role == 'admin' else 'a viewer'}.",
+                   ok=not problem)
+
     def _api_reset(self):
         sess = self._session()
         if not sess:
@@ -995,6 +1029,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not auth.csrf_ok(sess, self.headers.get("X-CSRF-Token")):
             self._json(403, {"error": "Bad CSRF token, reload the page"})
+            return
+        if not auth.is_admin(sess["user"]):
+            self._json(403, {"error": "Only admins can reset stats"})
             return
         if not self.headers.get("Content-Type", "").startswith("application/json"):
             self._json(415, {"error": "Expected JSON"})

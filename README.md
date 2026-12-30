@@ -99,7 +99,7 @@ sudo docker logs tsmon
 
 Then open `/setup` on your tsmon address, such as `http://192.168.1.10:8095/setup`. Enter the code, and pick a username and a password of at least 12 characters. That's it, you're in!
 
-To add people, change your password or pick a theme, open **Settings** from the profile icon at the top right. Every user has the same access.
+To add people, change your password or pick a theme, open **Settings** from the profile icon at the top right.
 
 You can also [add tsmon to your phone's home screen](docs/INSTALL.md#5-add-it-to-your-phones-home-screen-optional).
 

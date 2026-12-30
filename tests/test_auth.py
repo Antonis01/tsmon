@@ -1,6 +1,8 @@
 # Copyright (C) 2026 Antonis01
 # SPDX-License-Identifier: AGPL-3.0-only
 """Accounts, password hashing, sessions and sign-in throttling (auth.py)."""
+import contextlib
+import io
 import json
 import os
 import stat
@@ -81,6 +83,52 @@ class AccountsTest(DataDirTest):
         auth.create_user("alice", PASSWORD)
         self.assertIn("last", auth.delete_user("alice"))
         self.assertIn("No such", auth.delete_user("nobody"))
+
+    def test_new_accounts_are_viewers_unless_told_otherwise(self):
+        auth.create_user("alice", PASSWORD, "admin")
+        auth.create_user("bob", PASSWORD)
+        self.assertTrue(auth.is_admin("alice"))
+        self.assertFalse(auth.is_admin("bob"))
+        self.assertFalse(auth.is_admin("nobody"))
+        self.assertIn("role", auth.create_user("carol", PASSWORD, "root"))
+        self.assertEqual(auth.list_users(), ["alice", "bob"])
+
+    def test_set_role(self):
+        auth.create_user("alice", PASSWORD, "admin")
+        auth.create_user("bob", PASSWORD)
+        self.assertIsNone(auth.set_role("bob", "admin"))
+        auth.users = {}
+        auth.load()                                      # the change was saved
+        self.assertTrue(auth.is_admin("bob"))
+        self.assertIsNone(auth.set_role("bob", "viewer"))
+        self.assertFalse(auth.is_admin("bob"))
+        self.assertIn("role", auth.set_role("bob", "root"))
+        self.assertIn("No such", auth.set_role("nobody", "admin"))
+
+    def test_there_is_always_an_admin(self):
+        auth.create_user("alice", PASSWORD, "admin")
+        auth.create_user("bob", PASSWORD)
+        self.assertIn("at least one admin", auth.set_role("alice", "viewer"))
+        self.assertIn("at least one admin", auth.delete_user("alice"))
+        self.assertTrue(auth.is_admin("alice"))
+
+    def load_users(self, **users):
+        auth.write_private(auth.USERS_FILE, {"users": users})
+        with contextlib.redirect_stdout(io.StringIO()):
+            auth.load()
+
+    def test_upgrade_makes_the_oldest_account_the_only_admin(self):
+        self.load_users(bob={"hash": "x", "created": 200}, alice={"hash": "x", "created": 100},
+                        carol={"hash": "x", "created": 300})
+        self.assertEqual([auth.is_admin(n) for n in ("alice", "bob", "carol")], [True, False, False])
+        saved = json.loads(auth.USERS_FILE.read_text())["users"]
+        self.assertEqual({n: u["role"] for n, u in saved.items()},
+                         {"alice": "admin", "bob": "viewer", "carol": "viewer"})
+
+    def test_unknown_role_never_becomes_admin_when_there_is_one(self):
+        self.load_users(alice={"hash": "x", "created": 200, "role": "admin"},
+                        bob={"hash": "x", "created": 100, "role": "root"})
+        self.assertEqual([auth.is_admin(n) for n in ("alice", "bob")], [True, False])
 
     def test_set_password_signs_out_other_sessions(self):
         auth.create_user("alice", PASSWORD)

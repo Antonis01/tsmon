@@ -48,6 +48,7 @@ class SetupTest(ServerTest):
         cookie = self.cookie_of(resp)
         self.assertEqual(self.request("GET", "/api/status", cookie=cookie)[0].status, 200)
         self.assertIsNone(app.setup_code)
+        self.assertTrue(auth.is_admin("alice"))
 
         resp, _ = self.request("GET", "/setup")
         self.assertEqual(resp.getheader("Location"), "/login")
@@ -68,6 +69,7 @@ class BootstrapTest(ServerTest):
              mock.patch("builtins.print"):
             app.bootstrap()
         self.assertTrue(auth.verify("admin", PASSWORD))
+        self.assertTrue(auth.is_admin("admin"))
         self.assertIsNone(app.setup_code)
 
     def test_too_short_env_password_falls_back_to_setup(self):
@@ -203,7 +205,7 @@ class AccountPageTest(ServerTest):
 
     def test_every_account_action_needs_csrf(self):
         for path in ["/account/password", "/account/logout-all", "/account/users/add", "/account/users/delete",
-                     "/account/theme", "/account/motion"]:
+                     "/account/users/role", "/account/theme", "/account/motion"]:
             self.assertEqual(self.post(path, csrf="forged")[0].status, 403, path)
 
     def test_change_password(self):
@@ -240,6 +242,26 @@ class AccountPageTest(ServerTest):
         self.assertIn("own account", body)
         self.assertIn("alice", auth.list_users())
 
+    def test_new_user_is_a_viewer_unless_the_box_is_ticked(self):
+        self.post("/account/users/add", username="bob", password=PASSWORD, confirm=PASSWORD)
+        self.post("/account/users/add", username="carol", password=PASSWORD, confirm=PASSWORD, role="admin")
+        _, body = self.post("/account/users/add", username="dave", password=PASSWORD, confirm=PASSWORD, role="root")
+        self.assertIn("Choose a role", body)
+        self.assertEqual([auth.is_admin(n) for n in ("bob", "carol")], [False, True])
+        self.assertNotIn("dave", auth.list_users())
+
+    def test_change_role(self):
+        auth.create_user("bob", PASSWORD)
+        _, body = self.post("/account/users/role", username="bob", role="admin")
+        self.assertIn("bob is now an admin", body)
+        self.assertTrue(auth.is_admin("bob"))
+        _, body = self.post("/account/users/role", username="bob", role="viewer")
+        self.assertIn("bob is now a viewer", body)
+        self.assertFalse(auth.is_admin("bob"))
+        _, body = self.post("/account/users/role", username="alice", role="viewer")
+        self.assertIn("your own role", body)
+        self.assertTrue(auth.is_admin("alice"))
+
     def test_sign_out_everywhere(self):
         other, _ = self.sign_in()
         resp, _ = self.post("/account/logout-all")
@@ -252,6 +274,68 @@ class AccountPageTest(ServerTest):
         _, body = self.request("GET", "/account", cookie=self.cookie)
         self.assertIn("<span>__CSRF__</span>", body)
         self.assertNotIn("__NONCE__", body)
+
+
+class ViewerTest(ServerTest):
+    """A viewer sees the dashboard and changes their own settings, and nothing else."""
+
+    def setUp(self):
+        super().setUp()
+        self.make_user()
+        self.make_user("bob", role="viewer")
+        self.make_user("carol", role="viewer")
+        self.cookie, self.csrf = self.sign_in("bob")
+
+    def post(self, path, **form):
+        return self.request("POST", path, form={"csrf": self.csrf, **form}, cookie=self.cookie, follow=True)
+
+    def reset(self):
+        return self.request("POST", "/api/reset", json_body={"uid": "7"}, cookie=self.cookie,
+                            headers={"X-CSRF-Token": self.csrf})
+
+    def test_cannot_manage_users(self):
+        for path, form in [
+            ("/account/users/add", {"username": "eve", "password": PASSWORD, "confirm": PASSWORD, "role": "admin"}),
+            ("/account/users/delete", {"username": "carol"}),
+            ("/account/users/delete", {"username": "alice"}),
+            ("/account/users/role", {"username": "bob", "role": "admin"}),
+            ("/account/users/role", {"username": "alice", "role": "viewer"}),
+        ]:
+            _, body = self.post(path, **form)
+            self.assertIn("Only admins", body, path)
+        self.assertEqual(auth.list_users(), ["alice", "bob", "carol"])
+        self.assertEqual([auth.is_admin(n) for n in auth.list_users()], [True, False, False])
+
+    def test_cannot_reset_stats(self):
+        app.update_stats("K", "7", "phone", 500, 500, None)
+        resp, body = self.reset()
+        self.assertEqual(resp.status, 403)
+        self.assertIn("Only admins", body)
+        self.assertEqual(app.stats["K"]["rx"], 500)
+
+    def test_can_view_and_change_own_settings(self):
+        self.assertEqual(self.request("GET", "/api/status", cookie=self.cookie)[0].status, 200)
+        self.post("/account/theme", theme="oled")
+        self.assertEqual(auth.get_theme("bob"), "oled")
+        _, body = self.post("/account/password", current=PASSWORD, password="new password 12", confirm="new password 12")
+        self.assertIn("Password changed", body)
+
+    def test_pages_leave_out_admin_controls_and_other_accounts(self):
+        _, body = self.request("GET", "/account", cookie=self.cookie)
+        self.assertIn('<section class="card" hidden>', body)
+        self.assertNotIn("carol", body)
+        self.assertIn('name="role" content="viewer"', self.request("GET", "/", cookie=self.cookie)[1])
+        admin, _ = self.sign_in("alice")
+        _, body = self.request("GET", "/account", cookie=admin)
+        self.assertIn('<section class="card">', body)
+        self.assertIn("carol", body)
+        self.assertIn('name="role" content="admin"', self.request("GET", "/", cookie=admin)[1])
+
+    def test_role_change_applies_to_open_sessions(self):
+        auth.set_role("bob", "admin")
+        self.assertEqual(self.reset()[0].status, 200)
+        auth.set_role("bob", "viewer")
+        self.assertEqual(self.reset()[0].status, 403)
 
 
 class ProfileMenuTest(ServerTest):
@@ -308,7 +392,37 @@ class ThemeTest(ServerTest):
             _, page = self.request("GET", path, cookie=self.cookie)
             self.assertEqual(self.theme_of(page), "oled", path)
             self.assertIn('<meta name="theme-color" content="#000000">', page, path)
-        self.assertEqual(self.theme_of(self.request("GET", "/login")[1]), "classic")   # signed out
+        self.assertEqual(self.theme_of(self.request("GET", "/login")[1]), "classic")   # another browser
+
+    def test_sign_in_page_keeps_the_theme_last_used_in_this_browser(self):
+        resp, _ = self.set_theme("oled")
+        saved = resp.getheader("Set-Cookie")
+        self.assertTrue(saved.startswith("tsmon_theme=oled; "), saved)
+        for attr in ["HttpOnly", "SameSite=Lax", "Path=/", "Max-Age="]:
+            self.assertIn(attr, saved)
+        theme_cookie = self.cookie_of(resp)
+        # signing out leaves it alone, and it doesn't sign anyone in
+        resp, _ = self.request("POST", "/logout", form={"csrf": self.csrf}, cookie=f"{self.cookie}; {theme_cookie}")
+        self.assertNotIn("tsmon_theme", resp.getheader("Set-Cookie"))
+        self.assertEqual(self.request("GET", "/", cookie=theme_cookie)[0].getheader("Location"), "/login")
+        resp, body = self.request("GET", "/login", cookie=theme_cookie)
+        self.assertEqual(self.theme_of(body), "oled")
+        self.assertIn('<meta name="theme-color" content="#000000">', body)
+        self.assertIsNone(resp.getheader("Set-Cookie"))
+
+    def test_theme_cookie_is_only_sent_when_it_changes(self):
+        self.set_theme("oled")
+        resp, _ = self.request("GET", "/", cookie=f"{self.cookie}; tsmon_theme=oled")
+        self.assertIsNone(resp.getheader("Set-Cookie"))
+        resp, _ = self.request("GET", "/", cookie=f"{self.cookie}; tsmon_theme=white")   # someone else's theme
+        self.assertTrue(resp.getheader("Set-Cookie").startswith("tsmon_theme=oled; "))
+
+    def test_a_bad_theme_cookie_is_ignored(self):
+        for bad in ["neon", "", '"\\"><script>alert(1)</script>"', "__CSRF__"]:
+            resp, body = self.request("GET", "/login", cookie=f"tsmon_theme={bad}")
+            self.assertEqual((resp.status, self.theme_of(body)), (200, "classic"), bad)
+            self.assertNotIn("<script>alert", body)
+            self.assertIsNone(resp.getheader("Set-Cookie"))
 
     def test_theme_is_saved_per_user_and_survives_restart(self):
         auth.create_user("bob", PASSWORD)
@@ -331,8 +445,9 @@ class ThemeTest(ServerTest):
 
     def test_a_bad_stored_theme_falls_back_to_classic(self):
         auth.users["alice"]["theme"] = '"><script>'
-        _, body = self.request("GET", "/", cookie=self.cookie)
+        resp, body = self.request("GET", "/", cookie=self.cookie)
         self.assertEqual(self.theme_of(body), "classic")
+        self.assertIsNone(resp.getheader("Set-Cookie"))
 
     def test_every_theme_has_css_and_the_stylesheet_is_public(self):
         css = app.STATIC["/themes.css"][0].decode()

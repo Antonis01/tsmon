@@ -150,8 +150,8 @@ class ServerTest(DataDirTest):
         value = resp.getheader("Set-Cookie")
         return value.split(";")[0] if value else None
 
-    def make_user(self, name="alice", pw=PASSWORD):
-        self.assertIsNone(auth.create_user(name, pw))
+    def make_user(self, name="alice", pw=PASSWORD, role="admin"):
+        self.assertIsNone(auth.create_user(name, pw, role))
 
     def sign_in(self, name="alice", pw=PASSWORD):
         resp, _ = self.request("POST", "/login", form={"username": name, "password": pw})

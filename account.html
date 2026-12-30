@@ -43,8 +43,9 @@ __THEME_META_HTML__
     <button type="submit">Change password</button>
   </form>
 
-  <section class="card">
+  <section class="card"__USERS_HIDDEN_HTML__>
     <h2>Users</h2>
+    <p class="sub">Viewers can only look. Admins can also reset stats and manage users.</p>
     <ul class="users">__USERS_HTML__</ul>
     <form method="post" action="/account/users/add">
       <input type="hidden" name="csrf" value="__CSRF__">
@@ -54,6 +55,7 @@ __THEME_META_HTML__
       <input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="__MIN__">
       <label for="new-confirm">Repeat their password</label>
       <input id="new-confirm" name="confirm" type="password" autocomplete="new-password" required minlength="__MIN__">
+      <label class="check"><input type="checkbox" name="role" value="admin"><span>Make them an admin</span></label>
       <button type="submit" class="secondary">Add user</button>
     </form>
   </section>

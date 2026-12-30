@@ -14,6 +14,7 @@ __THEME_META_HTML__
 <meta name="apple-mobile-web-app-title" content="tsmon">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="csrf" content="__CSRF__">
+<meta name="role" content="__ROLE__">
 <link rel="stylesheet" href="/themes.css">
 <style nonce="__NONCE__">
   * { box-sizing: border-box; }
@@ -389,13 +390,13 @@ __THEME_META_HTML__
     </table>
     <!-- the same note as the footer: phones show it here, at the end of the list; CSS hides whichever copy isn't used -->
     <p class="list-note">
-    Received and transmitted are from the homelab's side. Totals and last handshake are saved and kept until you reset them.
+    Received and transmitted are from the homelab's side. Totals and last handshake are saved and kept until they are reset.
     Mode and ports show only traffic from the last 30 seconds.
     </p>
   </div>
 
   <footer id="footer">
-    Received and transmitted are from the homelab's side. Totals and last handshake are saved and kept until you reset them.
+    Received and transmitted are from the homelab's side. Totals and last handshake are saved and kept until they are reset.
     Mode and ports show only traffic from the last 30 seconds.
   </footer>
   <p class="legal"><a href="__SOURCE_URL__" target="_blank" rel="noopener noreferrer">tsmon</a> __VERSION__ · Copyright © 2026 Antonis01 · Free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU AGPL v3</a>, with no warranty.</p>
@@ -408,6 +409,7 @@ __THEME_META_HTML__
   const noticeEl = document.getElementById("notice");
   const noteEls = document.querySelectorAll("#footer, .list-note");
   const csrf = document.querySelector('meta[name="csrf"]').content;
+  const isAdmin = document.querySelector('meta[name="role"]').content === "admin";
 
   // close the profile menu on a click elsewhere or Escape
   const profile = document.getElementById("profile");
@@ -568,7 +570,7 @@ __THEME_META_HTML__
 
     if (s.live_window) {
       for (const n of noteEls) n.textContent =
-        "Received and transmitted are from the homelab's side. Totals and last handshake are saved and kept until you reset them. " +
+        "Received and transmitted are from the homelab's side. Totals and last handshake are saved and kept until they are reset. " +
         `Mode and ports show only traffic from the last ${s.live_window} seconds.`;
     }
 
@@ -629,8 +631,9 @@ __THEME_META_HTML__
       if (!devices.length) continue;
       const user = all[0].user;
       const since = all.map(d => d.since).filter(Boolean).sort()[0];
-      const btn = el("button", { type: "button", class: "reset" }, "Reset stats");
-      btn.addEventListener("click", () => resetUser(uid, user, btn));
+      // only hides the button: the server refuses a reset from anyone but an admin
+      const btn = isAdmin ? el("button", { type: "button", class: "reset" }, "Reset stats") : null;
+      if (btn) btn.addEventListener("click", () => resetUser(uid, user, btn));
       const online = all.some(d => d.active);
       // while filtering, matching people open by default so their devices show
       const open = filtering ? !filterCollapsed.has(uid) : expanded.has(uid);

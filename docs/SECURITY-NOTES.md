@@ -8,6 +8,7 @@ What tsmon does to keep your tailnet's data to itself, and the two things you st
 - The first account is created on a setup page that needs a one-time code. The code is printed only in the container log, so nobody else on your network can claim the dashboard first.
 - An address is locked out for 15 minutes after 5 wrong attempts, and an account after 10 wrong attempts from anywhere.
 - Sign-ins survive restarts. Session tokens are stored only as hashes. Changing your password signs out your other devices, and **Settings → Account** can sign you out everywhere.
+- Accounts are viewers or admins. Only admins can reset stats or manage users, and the server checks this on every request, so a role change applies at once. There is always at least one admin.
 
 ## Passwords never leak
 
